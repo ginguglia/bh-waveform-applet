@@ -348,29 +348,35 @@ function facts(){
   if(w.M<5) lines.push("These two are light enough to be neutron stars. They are drawn as black holes here, and a real one also flashes in light.");
   $("facts").innerHTML=lines.map(l=>"<p>"+l+"</p>").join("");
 }
-// iPhone and iPad silence web audio when the ring switch is on silent. Ask for the "playback" audio session;
-// on older systems without it, a looping silent audio element has the same effect.
-let hush=null;
-function unmute(){
-  try{ if(navigator.audioSession){ navigator.audioSession.type="playback"; } }catch(e){}
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
-  if(!ios) return;
-  if(!hush) try{
-    const n=4410, b=new ArrayBuffer(44+n*2), v=new DataView(b), w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
-    w(0,"RIFF"); v.setUint32(4,36+n*2,true); w(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
-    v.setUint32(24,44100,true); v.setUint32(28,88200,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40,n*2,true);
-    let s=""; const u=new Uint8Array(b); for(let i=0;i<u.length;i++) s+=String.fromCharCode(u[i]);
-    hush=document.createElement("audio"); hush.setAttribute("playsinline",""); hush.setAttribute("x-webkit-airplay","deny"); hush.preload="auto"; hush.loop=true;
-    hush.src="data:audio/wav;base64,"+btoa(s); hush.load();
-  }catch(e){}
-  if(hush) try{ const p=hush.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
+// iPhone and iPad silence sound made with Web Audio when the ring switch is on silent, but never an audio element.
+// So on those devices the signal is written to a WAV and played through an audio element.
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+let tone=null, toneUrl=null;
+function wavUrl(h,sr){
+  const n=h.length, b=new ArrayBuffer(44+n*2), v=new DataView(b), w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  w(0,"RIFF"); v.setUint32(4,36+n*2,true); w(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){ const x=Math.max(-1,Math.min(1,h[i]*.85)); v.setInt16(44+i*2,Math.round(x*32767),true); }
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}));
+}
+function collideIOS(){
+  if(!tone){ tone=document.createElement("audio"); tone.setAttribute("playsinline",""); tone.preload="auto"; }
+  if(toneUrl) URL.revokeObjectURL(toneUrl);
+  toneUrl=wavUrl(W.h,W.sr); tone.src=toneUrl;
+  const me={t0:0,useAudio:false,wait:true,src:{stop(){ try{tone.pause();}catch(e){} }}};
+  const go=()=>{ if(play===me&&me.wait){ me.t0=performance.now()/1000-(tone.currentTime||0); me.wait=false; } };
+  tone.onplaying=go;
+  const p=tone.play(); if(p&&p.catch) p.catch(go);   // if the sound is refused, the picture still runs
+  setTimeout(go,1500);
+  return me;
 }
 function collide(){
   if(document.body.classList.contains("done")){ reset(); return; }
   if(play) return;
-  let useAudio=false, src=null, t0=performance.now()/1000;
-  try{
-    unmute();
+  let useAudio=false, src=null, t0=performance.now()/1000, made=null;
+  if(IOS){ try{ made=collideIOS(); }catch(e){ made=null; } }
+  if(!made) try{
+    try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
     actx = actx || new (window.AudioContext||window.webkitAudioContext)();
     if(actx.state!=="running") actx.resume();
     if(W.sr!==actx.sampleRate) rebuild();
@@ -378,7 +384,7 @@ function collide(){
     const g=actx.createGain(); g.gain.value=.85; src=actx.createBufferSource(); src.buffer=buf; src.connect(g); g.connect(actx.destination);
     t0=actx.currentTime+.08; src.start(t0); useAudio=true;
   }catch(e){ useAudio=false; t0=performance.now()/1000; }
-  play={t0,useAudio,src}; $("go").disabled=true; $("go").textContent="Falling in…"; $("note").style.display="none";
+  play=made||{t0,useAudio,src}; $("go").disabled=true; $("go").textContent="Falling in…"; $("note").style.display="none";
 }
 
 /* ---------- frame ---------- */
@@ -387,7 +393,7 @@ function frame(now){
   const t=now/1000, dt=Math.min(.05,t-lastFrame); lastFrame=t;
   let phi, rr, amp=0, k=10, pulse=-1, f=W.fStart, tp=-1;
   if(play){
-    tp=(play.useAudio?actx.currentTime:t)-play.t0;
+    tp=play.wait?0:(play.useAudio?actx.currentTime:t)-play.t0;
     if(tp>=W.T+2.2){ stop(); tp=-1; }
   }
   if(tp>=0){
