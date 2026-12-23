@@ -16,10 +16,13 @@ An interactive simulator of merging black holes and neutron stars. Choose two ma
 
 ## Install on a phone
 
-The page is a web app that can be installed and then works offline.
+<img src="qr.png" alt="QR code for gianlucainguglia.eu/bh-waveform-applet" width="180">
 
-- **iPhone:** open the link in Safari, then Share → *Add to Home Screen*.
-- **Android:** open the link in Chrome, then menu → *Install app*.
+Scan the code to open the app. It can be installed and then works offline.
+
+- **Android:** tap **Install** in the bar that appears in the app, then confirm.
+- **iPhone and iPad:** tap Share → *Add to Home Screen*. Apple does not allow a web page to start the installation itself.
+- **Laptop (Chrome or Edge):** the same **Install** button appears.
 
 ## Physics, and its limits
 
@@ -42,7 +45,7 @@ Event parameters are rounded median values from the LIGO-Virgo-KAGRA publication
 | `manifest.webmanifest` | Name, colours and icons for installation |
 | `sw.js` | Offline cache. Raise `VERSION` whenever `index.html` changes |
 | `icons/` | App icons |
-
+| `qr.png` | QR code that links to the live app |
 There is no build step and there are no dependencies. To run it locally, serve the folder with any static web server, for example `python3 -m http.server`, and open `http://localhost:8000`.
 
 ## Author
