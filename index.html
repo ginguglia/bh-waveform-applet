@@ -1,4 +1,6 @@
-<!DOCTYPE html>
+    unmute();
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state!=="running") actx.resume();<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -347,6 +349,20 @@ function facts(){
   lines.push("Its horizon is <b>"+Math.round(w.hor*100)+" %</b> as wide as the two old ones side by side, yet its area is <b>"+Math.round((w.area-1)*100)+" % larger</b>. Horizon area never shrinks.");
   if(w.M<5) lines.push("These two are light enough to be neutron stars. They are drawn as black holes here, and a real one also flashes in light.");
   $("facts").innerHTML=lines.map(l=>"<p>"+l+"</p>").join("");
+}
+// iPhone and iPad silence web audio when the ring switch is on silent. Ask for the "playback" audio session;
+// on older systems without it, a looping silent audio element has the same effect.
+let hush=null;
+function unmute(){
+  try{ if(navigator.audioSession){ navigator.audioSession.type="playback"; return; } }catch(e){}
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  if(!ios||hush) return;
+  try{
+    const n=4410, b=new ArrayBuffer(44+n*2), v=new DataView(b), w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+    w(0,"RIFF"); v.setUint32(4,36+n*2,true); w(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+    v.setUint32(24,44100,true); v.setUint32(28,88200,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40,n*2,true);
+    hush=new Audio(URL.createObjectURL(new Blob([b],{type:"audio/wav"}))); hush.loop=true; hush.setAttribute("playsinline",""); hush.play().catch(()=>{});
+  }catch(e){}
 }
 function collide(){
   if(document.body.classList.contains("done")){ reset(); return; }
